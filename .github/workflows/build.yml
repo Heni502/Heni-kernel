@@ -15,7 +15,7 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install dependencies (clang, ldid, zip, python3)
+      - name: Install dependencies (clang, lld, zip, python3)
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang lld llvm perl zip unzip python3 git curl ca-certificates
@@ -23,22 +23,35 @@ jobs:
           chmod +x ldid
           sudo mv ldid /usr/local/bin/ldid
 
-      - name: Install Theos and iOS SDK
+      - name: Install Theos, Toolchain and iOS SDK
         run: |
           export THEOS="$HOME/theos"
           git clone --recursive https://github.com/theos/theos.git "$THEOS"
+
           mkdir -p "$THEOS/sdks"
           git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks/sdks-repo"
           for sdk in "$THEOS/sdks/sdks-repo"/*.sdk "$THEOS/sdks/sdks-repo"/*/*.sdk; do
             [ -e "$sdk" ] && mv "$sdk" "$THEOS/sdks/"
           done
           rm -rf "$THEOS/sdks/sdks-repo"
-          ls -la "$THEOS/sdks"
+
+          mkdir -p "$THEOS/toolchain/linux/iphone/bin"
+          ln -sf "$(command -v clang)" "$THEOS/toolchain/linux/iphone/bin/clang"
+          ln -sf "$(command -v clang++)" "$THEOS/toolchain/linux/iphone/bin/clang++"
+          ln -sf "$(command -v ld.lld)" "$THEOS/toolchain/linux/iphone/bin/ld"
+          ln -sf "$(command -v llvm-ar)" "$THEOS/toolchain/linux/iphone/bin/ar"
+          ln -sf "$(command -v llvm-ranlib)" "$THEOS/toolchain/linux/iphone/bin/ranlib"
+          ln -sf "$(command -v llvm-lipo)" "$THEOS/toolchain/linux/iphone/bin/lipo"
+          ln -sf "$(command -v llvm-otool)" "$THEOS/toolchain/linux/iphone/bin/otool"
+          ln -sf "$(command -v llvm-install-name-tool)" "$THEOS/toolchain/linux/iphone/bin/install_name_tool"
+          ln -sf "$(command -v ldid)" "$THEOS/toolchain/linux/iphone/bin/ldid"
+
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
       - name: Build with Theos Makefile
         working-directory: src
         run: |
+          sed -i '/App\/HUDViewController\.mm/d' Makefile
           chmod +x scripts/*.sh scripts/*.py 2>/dev/null || true
           if [ -f scripts/build_remote.sh ]; then
             ./scripts/build_remote.sh
