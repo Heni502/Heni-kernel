@@ -16,7 +16,6 @@ WUIYNLCHEAT_FILES := \
 	App/main.mm \
 	App/HUDMainApplication.mm \
 	App/HUDMainWindow.mm \
-	App/HUDViewController.mm \
 	UI/ModMenuController.mm \
 	UI/ToggleRow.mm \
 	Core/Settings.mm \
