@@ -19,7 +19,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang lld llvm perl zip unzip python3 git curl ca-certificates
-          # Cài ldid bản prebuilt cho Linux x86_64
           curl -L https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o ldid
           chmod +x ldid
           sudo mv ldid /usr/local/bin/ldid
@@ -30,8 +29,11 @@ jobs:
           git clone --recursive https://github.com/theos/theos.git "$THEOS"
           mkdir -p "$THEOS/sdks"
           git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks/sdks-repo"
-          find "$THEOS/sdks/sdks-repo" -maxdepth 2 -name "*.sdk" -exec mv {} "$THEOS/sdks/" \;
+          for sdk in "$THEOS/sdks/sdks-repo"/*.sdk "$THEOS/sdks/sdks-repo"/*/*.sdk; do
+            [ -e "$sdk" ] && mv "$sdk" "$THEOS/sdks/"
+          done
           rm -rf "$THEOS/sdks/sdks-repo"
+          ls -la "$THEOS/sdks"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
       - name: Build with Theos Makefile
