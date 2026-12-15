@@ -8,30 +8,31 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Install Theos and ldid
+      - name: Install dependencies (clang, ldid, zip, python3)
         run: |
-          brew install ldid
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang lld llvm perl zip unzip python3 git curl ca-certificates
+          # Cài ldid bản prebuilt cho Linux x86_64
+          curl -L https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o ldid
+          chmod +x ldid
+          sudo mv ldid /usr/local/bin/ldid
+
+      - name: Install Theos and iOS SDK
+        run: |
           export THEOS="$HOME/theos"
           git clone --recursive https://github.com/theos/theos.git "$THEOS"
-          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
-
-      - name: Setup iOS SDK in Theos
-        run: |
-          # Nếu Theos chưa có SDK, tải iOS SDK mã nguồn mở vào $THEOS/sdks
           mkdir -p "$THEOS/sdks"
-          if [ -z "$(ls -A "$THEOS/sdks" 2>/dev/null)" ]; then
-            git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks/sdks-repo"
-            find "$THEOS/sdks/sdks-repo" -maxdepth 2 -name "*.sdk" -exec mv {} "$THEOS/sdks/" \;
-            rm -rf "$THEOS/sdks/sdks-repo"
-          fi
-          ls -la "$THEOS/sdks"
+          git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks/sdks-repo"
+          find "$THEOS/sdks/sdks-repo" -maxdepth 2 -name "*.sdk" -exec mv {} "$THEOS/sdks/" \;
+          rm -rf "$THEOS/sdks/sdks-repo"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
       - name: Build with Theos Makefile
         working-directory: src
@@ -40,7 +41,7 @@ jobs:
           if [ -f scripts/build_remote.sh ]; then
             ./scripts/build_remote.sh
           fi
-          make -j$(sysctl -n hw.ncpu)
+          make -j$(nproc)
 
       - name: Sign binary and package .tipa
         working-directory: src
