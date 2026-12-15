@@ -1,0 +1,9 @@
+Package: com.wuiynlcheat.ffvn
+Name: WUIYNLCHEAT
+Version: 5.1.0
+Architecture: iphoneos-arm64
+Description: Free Fire VN HUD overlay (jailbreak) — ESP / silent aim / player modes
+Maintainer: wuiynlcheat
+Author: wuiynlcheat
+Section: Tweaks
+Depends: firmware (>= 15.0), mobilesubstrate
