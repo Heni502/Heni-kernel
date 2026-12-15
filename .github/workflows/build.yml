@@ -15,13 +15,18 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install dependencies (clang, lld, zip, python3)
+      - name: Install dependencies (clang, lld, llvm, zip, python3)
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang lld llvm perl zip unzip python3 git curl ca-certificates
           curl -L https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o ldid
           chmod +x ldid
           sudo mv ldid /usr/local/bin/ldid
+
+          echo "=== Checking available linkers ==="
+          command -v ld.lld || true
+          command -v ld64.lld || true
+          find /usr/bin /usr/lib -name "*ld64*" -o -name "*lld*" 2>/dev/null | head -n 40 || true
 
       - name: Install Theos, Toolchain and iOS SDK
         run: |
@@ -35,28 +40,40 @@ jobs:
           done
           rm -rf "$THEOS/sdks/sdks-repo"
 
-          mkdir -p "$THEOS/toolchain/linux/iphone/bin"
-          ln -sf "$(command -v clang)" "$THEOS/toolchain/linux/iphone/bin/clang"
-          ln -sf "$(command -v clang++)" "$THEOS/toolchain/linux/iphone/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$THEOS/toolchain/linux/iphone/bin/ld"
-          ln -sf "$(command -v llvm-ar)" "$THEOS/toolchain/linux/iphone/bin/ar"
-          ln -sf "$(command -v llvm-ranlib)" "$THEOS/toolchain/linux/iphone/bin/ranlib"
-          ln -sf "$(command -v llvm-lipo)" "$THEOS/toolchain/linux/iphone/bin/lipo"
-          ln -sf "$(command -v llvm-otool)" "$THEOS/toolchain/linux/iphone/bin/otool"
-          ln -sf "$(command -v llvm-install-name-tool)" "$THEOS/toolchain/linux/iphone/bin/install_name_tool"
-          ln -sf "$(command -v ldid)" "$THEOS/toolchain/linux/iphone/bin/ldid"
+          BIN_DIR="$THEOS/toolchain/linux/iphone/bin"
+          mkdir -p "$BIN_DIR"
+
+          ln -sf "$(command -v clang)" "$BIN_DIR/clang"
+          ln -sf "$(command -v clang++)" "$BIN_DIR/clang++"
+          ln -sf "$(command -v llvm-ar)" "$BIN_DIR/ar"
+          ln -sf "$(command -v llvm-ranlib)" "$BIN_DIR/ranlib"
+          ln -sf "$(command -v llvm-lipo)" "$BIN_DIR/lipo"
+          ln -sf "$(command -v llvm-otool)" "$BIN_DIR/otool"
+          ln -sf "$(command -v llvm-install-name-tool)" "$BIN_DIR/install_name_tool"
+          ln -sf "$(command -v ldid)" "$BIN_DIR/ldid"
+
+          LD64_PATH="$(command -v ld64.lld || find /usr/lib -name 'ld64.lld' -type f 2>/dev/null | head -n 1)"
+          LLD_PATH="$(command -v ld.lld || find /usr/lib -name 'ld.lld' -type f 2>/dev/null | head -n 1)"
+
+          cat <<EOF > "$BIN_DIR/ld"
+          #!/usr/bin/env bash
+          if [ -n "$LD64_PATH" ] && [ -x "$LD64_PATH" ]; then
+            exec "$LD64_PATH" "\$@"
+          fi
+          exec "$LLD_PATH" "\$@"
+          EOF
+          chmod +x "$BIN_DIR/ld"
 
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
       - name: Build with Theos Makefile
         working-directory: src
         run: |
-          sed -i '/App\/HUDViewController\.mm/d' Makefile
           chmod +x scripts/*.sh scripts/*.py 2>/dev/null || true
           if [ -f scripts/build_remote.sh ]; then
             ./scripts/build_remote.sh
           fi
-          make -j$(nproc)
+          make -j$(nproc) FINALPACKAGE=1
 
       - name: Sign binary and package .tipa
         working-directory: src
