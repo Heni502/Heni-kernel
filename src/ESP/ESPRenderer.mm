@@ -5,6 +5,10 @@
 #import "Settings.h"
 #import <QuartzCore/QuartzCore.h>
 
+@interface WLKKernel (WLCBridge)
+- (uint64_t)kread64:(uint64_t)addr;
+@end
+
 @implementation WLCESP {
     CADisplayLink *_link;
     UIView *_host;
@@ -71,7 +75,7 @@
     WLKKernel *k = [WLKKernel shared];
     if (!k.ready || !k.unityBaseHint) return;
 
-    uint64_t table = k.kread64(k.unityBaseHint + 0x910058);
+    uint64_t table = [k kread64:k.unityBaseHint + 0x910058];
     if (!table) return;
 
     UIBezierPath *boxes = [UIBezierPath bezierPath];
@@ -82,17 +86,17 @@
 
     for (int i = 0; i < 64; i++) {
         uint64_t slot = table + 0x2d8 + i * 0x40;
-        uint64_t obj = k.kread64(slot);
+        uint64_t obj = [k kread64:slot];
         if (!obj) continue;
-        uint64_t comp = k.kread64(obj + 0x6d0);
-        uint64_t tr = comp ? k.kread64(comp + 0x10) : 0;
-        uint64_t pos = tr ? k.kread64(tr + 0x90) : 0;
+        uint64_t comp = [k kread64:obj + 0x6d0];
+        uint64_t tr = comp ? [k kread64:comp + 0x10] : 0;
+        uint64_t pos = tr ? [k kread64:tr + 0x90] : 0;
         if (!pos) continue;
-        float p[3]; memcpy(p, (void *)pos, 12);   // é vreadbufï¼å ä½
+        float p[3]; memcpy(p, (void *)pos, 12);   // 需 vreadbuf，占位
 
         wlc_vec3 v = {p[0], p[1], p[2]};
         wlc_vec2 s;
-        wlc_mat4 vp;                               // ç±æ¸¸æç¸æºç©éµå¡«å
+        wlc_mat4 vp;                               // 由游戏相机矩阵填充
         memset(&vp, 0, sizeof(vp));
         vp.m[0][0] = vp.m[1][1] = vp.m[2][2] = vp.m[3][3] = 1;
         if (!wlc_project(&vp, v, size.width, size.height, &s)) continue;
