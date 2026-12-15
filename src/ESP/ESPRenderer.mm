@@ -82,7 +82,6 @@
     UIBezierPath *lines = [UIBezierPath bezierPath];
     UIBezierPath *bones = [UIBezierPath bezierPath];
     UIBezierPath *hpFill = [UIBezierPath bezierPath];
-    int count = 0;
 
     for (int i = 0; i < 64; i++) {
         uint64_t slot = table + 0x2d8 + i * 0x40;
@@ -107,7 +106,6 @@
         [lines moveToPoint:CGPointMake(size.width/2, size.height)];
         [lines addLineToPoint:CGPointMake(s.x, s.y)];
         [hpFill appendPath:[UIBezierPath bezierPathWithRect:CGRectMake(s.x - bw/2 - 6, s.y - bh, 3, bh)]];
-        count++;
     }
 
     _boxLayer.path = boxes.CGPath;
