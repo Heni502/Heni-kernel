@@ -1,0 +1,60 @@
+name: Build TrollStore TIPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Theos and ldid
+        run: |
+          brew install ldid
+          export THEOS="$HOME/theos"
+          git clone --recursive https://github.com/theos/theos.git "$THEOS"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+      - name: Setup iOS SDK in Theos
+        run: |
+          # Nếu Theos chưa có SDK, tải iOS SDK mã nguồn mở vào $THEOS/sdks
+          mkdir -p "$THEOS/sdks"
+          if [ -z "$(ls -A "$THEOS/sdks" 2>/dev/null)" ]; then
+            git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks/sdks-repo"
+            find "$THEOS/sdks/sdks-repo" -maxdepth 2 -name "*.sdk" -exec mv {} "$THEOS/sdks/" \;
+            rm -rf "$THEOS/sdks/sdks-repo"
+          fi
+          ls -la "$THEOS/sdks"
+
+      - name: Build with Theos Makefile
+        working-directory: src
+        run: |
+          chmod +x scripts/*.sh scripts/*.py 2>/dev/null || true
+          if [ -f scripts/build_remote.sh ]; then
+            ./scripts/build_remote.sh
+          fi
+          make -j$(sysctl -n hw.ncpu)
+
+      - name: Sign binary and package .tipa
+        working-directory: src
+        run: |
+          APP_BIN=".theos/obj/arm64/WUIYNLCHEAT.app/WUIYNLCHEAT"
+          if [ -f "Resources/entitlements.plist" ] && [ -f "$APP_BIN" ]; then
+            ldid -SResources/entitlements.plist "$APP_BIN"
+          fi
+          ./scripts/make_tipa.sh
+          ls -lh build/*.tipa
+
+      - name: Upload .tipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WUIYNLCHEAT-tipa
+          path: src/build/*.tipa
+          if-no-files-found: error
